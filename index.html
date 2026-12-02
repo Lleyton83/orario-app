@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Orario">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f4f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head><body>
+<title>Orario 2026</title>
+<style>
+/* Layout: app a schede (Mese / Riepilogo / Commesse), header fisso con mese, tre card saldo in alto, elenco giorni sotto. */
+:root{
+  --bg:#f2f4f7; --surface:#ffffff; --fg:#15191f; --muted:#6a7280; --line:#e3e7ee; --accent:#1f5eff;
+  --pos-bg:#dff5e6; --pos-fg:#0e6b34; --warn-bg:#fdf0c4; --warn-fg:#7a5600;
+  --blue-bg:#dce9ff; --blue-fg:#1244a8; --vio-bg:#ebe0ff; --vio-fg:#5b25b8;
+  --neg:#c62828; --posc:#12803f; --off:#eceff4; --chip:#e8ecf3; --today:#e9f0ff;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1218; --surface:#1a1f28; --fg:#eef1f6; --muted:#98a1b0; --line:#2a313d; --accent:#6c97ff;
+  --pos-bg:#14391f; --pos-fg:#7fe0a0; --warn-bg:#3d3210; --warn-fg:#f3cf6a;
+  --blue-bg:#16315e; --blue-fg:#a9c6ff; --vio-bg:#2f2253; --vio-fg:#cdb5ff;
+  --neg:#ff8a80; --posc:#6fdc9a; --off:#151a22; --chip:#262d39; --today:#1b2a4d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --surface:#1a1f28; --fg:#eef1f6; --muted:#98a1b0; --line:#2a313d; --accent:#6c97ff;
+  --pos-bg:#14391f; --pos-fg:#7fe0a0; --warn-bg:#3d3210; --warn-fg:#f3cf6a;
+  --blue-bg:#16315e; --blue-fg:#a9c6ff; --vio-bg:#2f2253; --vio-fg:#cdb5ff;
+  --neg:#ff8a80; --posc:#6fdc9a; --off:#151a22; --chip:#262d39; --today:#1b2a4d; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.35 var(--font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button,select,input{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0 8px}
+header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;text-align:center;flex:1}
+header h1 small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+.nav{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);font-size:20px;line-height:1;box-shadow:0 1px 0 var(--line)}
+.nav:active{background:var(--chip)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.card{border-radius:16px;padding:12px 14px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card .k{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;opacity:.85}
+.card .v{font-size:30px;font-weight:750;letter-spacing:-.02em;margin-top:2px}
+.card.saldo{background:var(--pos-bg);color:var(--pos-fg)}
+.card.saldo.neg{background:var(--warn-bg);color:var(--warn-fg)}
+.card.rip{background:var(--blue-bg);color:var(--blue-fg)}
+.card.tot{background:var(--vio-bg);color:var(--vio-fg)}
+.card .sub{font-size:12px;margin-top:2px;opacity:.9}
+.note{margin:10px 2px 0;font-size:13px;color:var(--muted)}
+.note b{color:var(--fg);font-weight:600}
+.alert{margin-top:10px;background:var(--warn-bg);color:var(--warn-fg);border-radius:12px;padding:9px 12px;font-size:13px}
+.days{margin-top:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.day{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:9px 14px 9px 10px;min-height:54px}
+.day:last-child{border-bottom:0}
+.day:active{background:var(--chip)}
+.day.off{background:var(--off);color:var(--muted)}
+.day.today{background:var(--today)}
+.dn{text-align:center;line-height:1.05}
+.dn b{display:block;font-size:19px;font-weight:700}
+.dn span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mid{min-width:0}
+.times{font-size:15px;font-weight:550}
+.sub2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--fg)}
+.chip.c-FERIE{background:var(--blue-bg);color:var(--blue-fg)}
+.chip.c-SMART{background:var(--vio-bg);color:var(--vio-fg)}
+.chip.c-NOTTE{background:#2b2f66;color:#dfe3ff}
+.chip.c-TRASFERTA{background:var(--warn-bg);color:var(--warn-fg)}
+.chip.c-MALATTIA{background:#fde0e0;color:#8a1c1c}
+.right{text-align:right}
+.right .h{font-size:14px;color:var(--muted)}
+.right .s{font-size:16px;font-weight:700}
+.pos{color:var(--posc)} .negc{color:var(--neg)} .zero{color:var(--muted)}
+.empty{color:var(--muted);font-size:14px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav.tabs button{flex:1;min-width:0;border:0;background:none;padding:8px 4px;font-size:12px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected="true"]{color:var(--accent)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px;font-weight:700}
+.list{background:var(--surface);border-radius:16px;overflow:hidden}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left;background:var(--surface);border-left:0;border-right:0;border-top:0}
+.mrow:last-child{border-bottom:0}
+.mrow:active{background:var(--chip)}
+.mrow .t{font-weight:650}
+.mrow .big{font-size:18px;font-weight:700;text-align:right}
+.mrow .st{grid-column:1/-1;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.mrow.cur{background:var(--today)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv input{width:84px;text-align:right;background:var(--chip);border:0;border-radius:8px;padding:5px 8px}
+.tw{overflow-x:auto;background:var(--surface);border-radius:16px}
+table{border-collapse:collapse;font-size:13px;min-width:100%}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.cm{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.cm:last-child{border-bottom:0}
+.cm .cd{font-size:12px;color:var(--muted)}
+.cm .tt{font-weight:700;text-align:right}
+.sheet-bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h3{margin:0 0 2px;font-size:19px}
+.prev{display:flex;gap:16px;margin:8px 0 12px;padding:10px 12px;background:var(--bg);border-radius:12px;font-size:14px}
+.prev b{font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.f{min-width:0}
+.f select,.f input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;-webkit-appearance:none;appearance:none}
+.f input[type=time]{min-width:0}
+details{margin-top:12px}
+summary{font-weight:600;font-size:14px;padding:6px 0;color:var(--accent)}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700;background:var(--chip)}
+.btn.p{background:var(--accent);color:#fff}
+.btn.d{flex:0 0 auto;padding:0 16px;color:var(--neg)}
+.ck{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--fg);padding:11px 0;border-bottom:1px solid var(--line);margin:0}
+.ck input{width:22px;height:22px;accent-color:var(--accent);margin:0}
+.ck span{flex:1}.ck em{font-style:normal;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:60}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.6}}}
+</style>
+
+<header>
+  <button class="nav" id="prev" aria-label="Mese precedente">‹</button>
+  <h1 id="title"></h1>
+  <button class="nav" id="next" aria-label="Mese successivo">›</button>
+</header>
+<main id="main"></main>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="mese" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>Mese</button>
+  <button role="tab" data-tab="anno" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Riepilogo</button>
+  <button role="tab" data-tab="trasferte" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="3"/><path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3.5 13h17"/></svg>Trasferte</button>
+  <button role="tab" data-tab="commesse" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Commesse</button>
+</nav>
+<div id="layer"></div>
+
+<script>
+const CREDIT=['FERIE','MALATTIA','FESTIVO','SMONTANTE NOTTE','RECUPERO NOTTE','CONGEDO'];
+const DAY=456,HALF=228;
+// r = [giorno,B,C,D,E,F,G,H,K,M,N]  (minuti)
+function dayCalc(r){
+  const [d,B,C,D,E,F,G,H,K,M,N]=r;
+  const empty=B==null&&C==null&&!H;
+  if(empty) return {empty:true,I:null,J:0,ticket:0,L:null};
+  let I,W=null;const x0=r[11]||{};
+  if(H==='MEZZA FERIE'||H==='MEZZA SMART'){
+    const wg=(B!=null&&C!=null)?C-B-((E!=null&&D!=null)?E-D:0):0;
+    const sm=H==='MEZZA SMART'?HALF:0,tot=wg+sm;
+    const lunch=(G!=null&&F!=null)?G-F:((wg>0&&tot>360)?30:0);
+    W=wg-lunch+sm;
+    I=W+(H==='MEZZA FERIE'?HALF:0)+((H==='MEZZA SMART'&&x0.am==='ferie')?HALF:0);
+  }
+  else if(CREDIT.includes(H)) I=DAY;
+  else if(H==='SMART WORKING') I=DAY;
+  else if(B==null||C==null) return {empty:true,I:null,J:0,ticket:0,L:null};
+  else if(E!=null) I=C-(E-D)-B-30;
+  else if(G!=null) I=C-(G-F)-B;
+  else if(H==='NOTTE') I=C<B?1440-B+C:C-B;
+  else I=C-B-30;
+  if(isNaN(I)) return {empty:true,I:null,J:0,ticket:0,L:null};
+  const J=I-DAY;
+  let ticket=(['FESTIVO','FERIE','MALATTIA','CONGEDO','RECUPERO NOTTE'].includes(H))?0:((W!=null?W:I)>360?1:0);
+  const x=r[11];if(x&&x.tk!=null)ticket=x.tk;
+  const L=M?I-(N||0):I;
+  return {empty:false,I,J,ticket,L};
+}
+function monthCalc(rows,amt){
+  let ind=0,pasti=0,extra=0,sum=0,tras=0,nott=0,ferie=0,sw=0,notti=0,rec=0,ticket=0,cong=0;
+  const com={};
+  for(const r of rows){
+    const c=dayCalc(r),H=r[7],x=r[11];
+    if(x){let q=0;(x.ind||[]).forEach(k=>{q+=(amt&&amt[k])||0});ind+=q*(x.es?1.3:1);pasti+=(x.pr||0)+(x.ce||0);extra+=(x.se||0)}
+    if(c.empty) continue;
+    sum+=c.J; if(H==='TRASFERTA') tras+=c.J; if(H==='NOTTE') nott+=c.J;
+    if(H==='FERIE'||H==='MEZZA FERIE'||(H==='MEZZA SMART'&&x&&x.am==='ferie'))ferie++; if(H==='SMART WORKING'||H==='MEZZA SMART')sw++;
+    if(H==='NOTTE')notti++; if(H==='RECUPERO NOTTE')rec++; if(H==='CONGEDO')cong++;
+    ticket+=c.ticket;
+    if(r[8]) com[r[8]]=(com[r[8]]||0)+c.L;
+    if(r[9]) com[r[9]]=(com[r[9]]||0)+(r[10]||0);
+  }
+  return {ind,pasti,extra,saldo:sum-tras-nott,tras,nott,straord:tras+nott,ferie,sw,notti,rec,ticket,cong,com};
+}
+// catena riporti: riporto0 = riporto iniziale
+function chain(months,r0,amt){
+  const out=[];let R=r0||0;
+  for(const rows of months){
+    const m=monthCalc(rows,amt),S=m.saldo;
+    const used=S<0?Math.min(R,-S):0;
+    out.push({...m,riporto:R,usato:used,totale:S+R});
+    R=Math.max(0,S+used);
+  }
+  return out;
+}
+
+
+const SEED={"months":[[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,"FESTIVO",null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,"FESTIVO",null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,"FESTIVO",null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,"FESTIVO",null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,"FESTIVO",null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,"FESTIVO",null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,"FESTIVO",null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,"FESTIVO",null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]]],"commesse":[]};
+const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const GIUST=['FERIE','MEZZA FERIE','MALATTIA','CONGEDO','NOTTE','RECUPERO NOTTE','SMONTANTE NOTTE','SMART WORKING','MEZZA SMART','TRASFERTA','FESTIVO','EVENTI'];
+const YEAR=2026, LS='orario26.v1';
+const IND=[['disp','Disponibilità'],['cant','Cantiere'],['dom','Domenica'],['notte','Premio notte'],['pom','Pomeriggio']];
+const IND_DEF={disp:33,cant:13,dom:23.5,notte:40,pom:30,premio:0};
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n};
+const eur=n=>n.toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:2})+' €';
+function dayInd(r){const x=r[11];if(!x)return 0;let v=(x.ind||[]).reduce((a,k)=>a+(S.settings.ind[k]||0),0);return Math.round(v*(x.es?1.3:1)*100)/100}
+function dayPasti(r){const x=r[11];return x?(x.pr||0)+(x.ce||0):0}
+function dayCosti(r){const x=r[11];return dayPasti(r)+(x?(x.se||0):0)}
+function dayEuro(r){return dayInd(r)+dayCosti(r)}
+function allCommesse(){return SEED.commesse.map(c=>[c[0],c[1]]).concat((S.settings.nc||[]).map(o=>[o.n,o.c||'']))}
+const dmy=(m,d)=>d+' '+MESI[m].slice(0,3).toLowerCase();
+const isoFmt=v=>{const q=v.slice(0,10).split('-');return (+q[2])+' '+MESI[+q[1]-1].slice(0,3).toLowerCase()};
+function allocTrasf(T,est){
+  const f=est?1.3:1,G=35*f,P=16*f,r2=v=>Math.round(v*100)/100;
+  if(!(T>=4))return [];
+  if(T<=12)return [r2(P)];
+  if(T<=24)return [r2(G)];
+  const n=Math.floor(T/24),r=T-24*n,a=[];for(let i=0;i<n;i++)a.push(r2(G));
+  if(r>12)a.push(r2(G));else{let h=Math.floor(r);if(r-h>0.5)h+=1;if(h>0)a.push(r2(G*h/24))}
+  return a;
+}
+function trips(){
+  const recs=[];
+  S.months.forEach((rows,mi)=>rows.forEach(r=>{const x=r[11]||{},H=r[7];
+    recs.push({mi,r,x,H,dt:new Date(YEAR,mi,r[0]),q:!!(H==='TRASFERTA'||H==='NOTTE'||x.l||x.es)})}));
+  const out=[],used=new Set(),anc={};
+  const lk=v=>(v||'').trim().toLowerCase();
+  recs.forEach((o,i)=>{const x=o.x;
+    if(x.ti&&x.tf&&x.ti.length>10&&x.tf.length>10&&new Date(x.tf)>new Date(x.ti)){
+      const key=lk(x.l)+'|'+x.ti+'|'+x.tf;(anc[key]=anc[key]||{l:x.l||'',ti:x.ti,tf:x.tf,idx:[]}).idx.push(i)}});
+  Object.values(anc).forEach(a=>{
+    const d0=new Date(a.ti.slice(0,10)+'T00:00'),d1=new Date(a.tf.slice(0,10)+'T00:00'),k0=lk(a.l);
+    const nd=Math.round((d1-d0)/864e5)+1;
+    const tr={key:k0,l:a.l||'Luogo non indicato',ti:a.ti,tf:a.tf,first:d0,last:d1,mi:d0.getFullYear()===YEAR?d0.getMonth():0,r0:d0.getDate(),giorni:nd,costi:0,ind:0,estero:false,straord:0,alloc:[],range:[],premio:0,trasf:0,ore:null};
+    recs.forEach((o,i)=>{
+      const inG=a.idx.includes(i);
+      if(used.has(i)||(!inG&&!o.q)||o.dt<d0||o.dt>d1)return;
+      if(!inG&&lk(o.x.l)&&lk(o.x.l)!==k0)return;
+      used.add(i);const dc=dayCalc(o.r);
+      tr.costi+=dayCosti(o.r);tr.ind+=dayInd(o.r);if(o.x.es)tr.estero=true;
+      if(!dc.empty&&(o.H==='TRASFERTA'||o.H==='NOTTE'))tr.straord+=dc.J;
+    });
+    tr.ore=(new Date(a.tf)-new Date(a.ti))/36e5;
+    const al=allocTrasf(tr.ore,tr.estero);
+    for(let k=0;k<nd;k++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+k);tr.range.push({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()})}
+    al.forEach((v,k)=>{const q=tr.range[Math.min(k,nd-1)];tr.alloc.push({...q,v});tr.trasf+=v});
+    const pm=S.settings.ind.premio||0;
+    if(nd>6&&pm>0){tr.premio=pm;const q=tr.range[nd-1];tr.alloc.push({...q,v:pm,p:true})}
+    tr.trasf=Math.round(tr.trasf*100)/100;tr.ind+=tr.trasf+tr.premio;
+    out.push(tr);
+  });
+  recs.forEach((o,i)=>{
+    if(used.has(i)||!o.q)return;
+    const x=o.x,key=lk(x.l);let tr=null;
+    for(let k=out.length-1;k>=0;k--){const q=out[k];if(q.alloc.length||q.ore!=null||q.key!==key||(o.dt-q.last)/864e5>4)continue;tr=q;break}
+    if(!tr){tr={key,l:x.l||'Luogo non indicato',ti:'',tf:'',first:o.dt,last:o.dt,mi:o.mi,r0:o.r[0],giorni:0,costi:0,ind:0,estero:false,straord:0,alloc:[],range:[{y:YEAR,m:o.mi,d:o.r[0]}],premio:0,trasf:0,ore:null};out.push(tr)}
+    const dc=dayCalc(o.r);
+    tr.last=o.dt;tr.giorni++;tr.costi+=dayCosti(o.r);tr.ind+=dayInd(o.r);if(x.es)tr.estero=true;
+    if(tr.range.length<tr.giorni)tr.range.push({y:YEAR,m:o.mi,d:o.r[0]});
+    if(!dc.empty&&(o.H==='TRASFERTA'||o.H==='NOTTE'))tr.straord+=dc.J;
+  });
+  out.sort((a,b)=>a.first-b.first);
+  return out;
+}
+let S={months:JSON.parse(JSON.stringify(SEED.months)),settings:{riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF)}};
+try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&l.months&&l.months.length===12){S=l;S.settings=Object.assign({riporto0:0,ferieTot:0,feriePrec:0},S.settings);S.settings.ind=Object.assign({},IND_DEF,S.settings.ind)}}catch(e){}
+const now=new Date();
+let cur=now.getFullYear()===YEAR?now.getMonth():0, tab='mese', TD={}, TL={};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=m=>{const a=Math.abs(Math.round(m));return Math.floor(a/60)+':'+String(a%60).padStart(2,'0')};
+const sg=m=>(m<0?'-':m>0?'+':'')+hm(m);
+const cls=m=>m>0?'pos':m<0?'negc':'zero';
+const tm=m=>m==null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const pt=v=>{if(!v)return null;const [h,m]=v.split(':').map(Number);return h*60+m};
+const chipCls=h=>(h==='FERIE'||h==='MEZZA FERIE')?'c-FERIE':(h==='SMART WORKING'||h==='MEZZA SMART')?'c-SMART':(h&&h.includes('NOTTE'))?'c-NOTTE':h==='TRASFERTA'?'c-TRASFERTA':h==='MALATTIA'?'c-MALATTIA':'';
+const label=h=>h?h.charAt(0)+h.slice(1).toLowerCase():'';
+
+/* ---------- salvataggio: locale + database condiviso se disponibile ---------- */
+let db=null,tt;
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+async function saveCloud(id,obj){
+  if(!db)return;
+  try{await db.doc('mesi/'+id).set({json:JSON.stringify(obj),t:Date.now()})}catch(e){toast('Salvato solo su questo dispositivo')}
+}
+function persistMonth(mi){saveLocal();saveCloud('m'+String(mi+1).padStart(2,'0'),S.months[mi])}
+function persistSettings(){saveLocal();saveCloud('impostazioni',S.settings)}
+(async()=>{
+  try{
+    const c=window.claude&&await window.claude.use('db'); if(!c)return; db=c;
+    db.collection('mesi').onSnapshot(snap=>{
+      let ch=false;
+      snap.docs.forEach(d=>{const v=d.data();if(!v||!v.json)return;
+        try{const o=JSON.parse(v.json);
+          if(d.id==='impostazioni'){S.settings=Object.assign(S.settings,o);ch=true}
+          else if(/^m\d\d$/.test(d.id)){S.months[+d.id.slice(1)-1]=o;ch=true}}catch(e){}});
+      if(ch){saveLocal();if(!$('#layer').firstChild)render()}
+    },()=>{});
+  }catch(e){}
+})();
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);clearTimeout(tt);tt=setTimeout(()=>e.remove(),2200)}
+
+/* ---------- viste ---------- */
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  const ch=chain(S.months,S.settings.riporto0,S.settings.ind);
+  TD={};TL={};
+  trips().forEach(o=>{o.alloc.forEach(a=>{if(a.y===YEAR){ch[a.m].ind+=a.v;const k=a.m+'-'+a.d;TD[k]=(TD[k]||0)+a.v}});o.range.forEach(a=>{if(a.y===YEAR)TL[a.m+'-'+a.d]=o.l})});
+  if(tab==='mese')viewMese(ch);else if(tab==='anno')viewAnno(ch);else if(tab==='trasferte')viewTrasferte();else viewCommesse();
+}
+function viewMese(ch){
+  $('#title').innerHTML=MESI[cur]+' '+YEAR+'<small>'+S.months[cur].length+' giorni</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const c=ch[cur],rows=S.months[cur];
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let vuoti=0;
+  const days=rows.map((r,i)=>{
+    const d=new Date(YEAR,cur,r[0]),dc=dayCalc(r),H=r[7],wk=d.getDay()===0||d.getDay()===6;
+    const isT=+d===+today;
+    if(dc.empty&&d<today&&!wk)vuoti++;
+    const off=H==='FESTIVO'||(wk&&!H);
+    let mid='';
+    if(H)mid+='<span class="chip '+chipCls(H)+'">'+esc(label(H))+'</span> ';
+    if(r[1]!=null||r[2]!=null)mid+='<span class="times num">'+(tm(r[1])||'--')+' – '+(tm(r[2])||'--')+'</span>';
+    else if(!H)mid+='<span class="empty">'+(d<today&&!wk?'Da compilare':'Tocca per inserire')+'</span>';
+    const x=r[11]||{},de=dayEuro(r)+(TD[cur+'-'+r[0]]||0);
+    const sub=[esc(x.l||TL[cur+'-'+r[0]]||''),r[8]?esc(r[8])+(r[9]?' + '+esc(r[9]):''):'',de?eur(de):''].filter(Boolean).join(' · ');
+    const rt=dc.empty?'':'<div class="h num">'+hm(dc.I)+'</div><div class="s num '+((H==='TRASFERTA'||H==='NOTTE')?'zero':cls(dc.J))+'">'+((H==='TRASFERTA'||H==='NOTTE')&&dc.J?'<span style="font-size:11px">straord. </span>':'')+sg(dc.J)+'</div>';
+    return '<button class="day'+(off?' off':'')+(isT?' today':'')+'" data-i="'+i+'"><div class="dn"><b class="num">'+r[0]+'</b><span>'+GG[d.getDay()]+'</span></div><div class="mid"><div>'+mid+'</div>'+(sub?'<div class="sub2">'+sub+'</div>':'')+'</div><div class="right">'+rt+'</div></button>';
+  }).join('');
+  let note='';
+  if(c.usato>0)note='<div class="note">Riporto usato: <b class="num">'+hm(c.usato)+'</b> su <b class="num">'+sg(c.saldo)+'</b></div>';
+  else if(c.saldo>=0&&c.riporto>0)note='<div class="note">Il riporto di <b class="num">'+hm(c.riporto)+'</b> non serve e scade a fine mese.</div>';
+  const stats=[];
+  if(c.ferie)stats.push(c.ferie+' ferie');if(c.sw)stats.push(c.sw+' smart');if(c.notti)stats.push(c.notti+' notti');if(c.rec)stats.push(c.rec+' rec. notte');if(c.cong)stats.push(c.cong+' congedo');
+  if(c.straord)stats.push('straordinario '+sg(c.straord)+' (trasferta + notte, fuori saldo)');
+  if(c.ind)stats.push('indennità '+eur(c.ind));if(c.pasti)stats.push('pasti '+eur(c.pasti));if(c.extra)stats.push('spese extra '+eur(c.extra));
+  stats.push(c.ticket+' ticket');
+  $('#main').innerHTML='<div class="cards">'+
+   '<div class="card saldo'+(c.saldo<0?' neg':'')+'"><div class="k">Saldo</div><div class="v num">'+sg(c.saldo)+'</div><div class="sub">solo '+MESI[cur].toLowerCase()+'</div></div>'+
+   '<div class="card rip"><div class="k">Riporto mese prec.</div><div class="v num">'+hm(c.riporto)+'</div><div class="sub">'+(cur?'da '+MESI[cur-1].toLowerCase():'iniziale')+'</div></div>'+
+   '<div class="card tot wide"><div class="k">Saldo totale</div><div class="v num">'+sg(c.totale)+'</div></div></div>'+note+
+   '<div class="note">'+stats.join(' · ')+'</div>'+
+   (vuoti?'<div class="alert">'+vuoti+(vuoti>1?' giorni lavorativi passati':' giorno lavorativo passato')+' senza dati. Non entrano nel saldo finché non li compili.</div>':'')+
+   '<div class="days">'+days+'</div>';
+  document.querySelectorAll('.day').forEach(b=>b.onclick=()=>openSheet(+b.dataset.i));
+}
+function viewAnno(ch){
+  $('#title').innerHTML='Riepilogo '+YEAR+'<small>saldo, riporto e totale per mese</small>';
+  $('#prev').hidden=$('#next').hidden=true;
+  const tot={ferie:0,sw:0,notti:0,rec:0,ticket:0,cong:0,straord:0,ind:0,pasti:0,extra:0};
+  ch.forEach(c=>{for(const k in tot)tot[k]+=c[k]});
+  const st=S.settings,res=st.ferieTot+st.feriePrec-tot.ferie;
+  const mr=ch.map((c,i)=>{
+    const s=[];if(c.ferie)s.push(c.ferie+' ferie');if(c.sw)s.push(c.sw+' smart');if(c.notti)s.push(c.notti+' notti');if(c.rec)s.push(c.rec+' rec.');if(c.straord)s.push('straord. '+sg(c.straord));if(c.ind)s.push('indennità '+eur(c.ind));if(c.pasti)s.push('pasti '+eur(c.pasti));if(c.extra)s.push('extra '+eur(c.extra));s.push(c.ticket+' ticket');
+    return '<button class="mrow'+(i===cur?' cur':'')+'" data-m="'+i+'"><div class="t">'+MESI[i]+'</div><div class="big num '+cls(c.saldo)+'">'+sg(c.saldo)+'</div><div class="st"><span>riporto <b class="num">'+hm(c.riporto)+'</b></span><span>totale <b class="num">'+sg(c.totale)+'</b></span><span>'+s.join(' · ')+'</span></div></button>';
+  }).join('');
+  $('#main').innerHTML='<div class="cards"><div class="card rip"><div class="k">Ferie residue</div><div class="v num">'+res+'</div><div class="sub">'+tot.ferie+' usate su '+(st.ferieTot+st.feriePrec)+'</div></div>'+
+    '<div class="card tot"><div class="k">Ticket</div><div class="v num">'+tot.ticket+'</div><div class="sub">'+tot.notti+' notti · '+tot.rec+' rec. notte</div></div>'+
+    '<div class="card saldo wide"><div class="k">Straordinario trasferta + notte</div><div class="v num">'+sg(tot.straord)+'</div><div class="sub">fuori dal saldo mensile</div></div>'+
+    '<div class="card rip"><div class="k">Indennità</div><div class="v num">'+eur(tot.ind)+'</div><div class="sub">anno '+YEAR+'</div></div><div class="card tot"><div class="k">Pasti trasferta</div><div class="v num">'+eur(tot.pasti)+'</div><div class="sub">pranzo + cena'+(tot.extra?' · extra '+eur(tot.extra):'')+'</div></div></div>'+
+    '<h2>Mesi</h2><div class="list">'+mr+'</div>'+
+    '<h2>Impostazioni</h2><div class="list">'+
+    '<div class="kv"><label for="s1" style="margin:0;font-size:15px;color:var(--fg)">Ferie annuali</label><input id="s1" type="number" inputmode="numeric" value="'+st.ferieTot+'"></div>'+
+    '<div class="kv"><label for="s2" style="margin:0;font-size:15px;color:var(--fg)">Ferie anno precedente</label><input id="s2" type="number" inputmode="numeric" value="'+st.feriePrec+'"></div>'+
+    '<div class="kv"><label for="s3" style="margin:0;font-size:15px;color:var(--fg)">Riporto da dicembre 2025</label><input id="s3" type="time" value="'+tm(st.riporto0)+'"></div>'+
+    IND.concat([['premio','Premio trasferta oltre 6 giorni']]).map(([k,n])=>'<div class="kv"><label for="a_'+k+'" style="margin:0;font-size:15px;color:var(--fg)">'+n+(k==='estero'?'':' (€)')+'</label><input id="a_'+k+'" type="text" inputmode="decimal" value="'+String(st.ind[k]).replace('.',',')+'"></div>').join('')+'</div>'+'<h2>Dati</h2><div class="list"><div class="kv" style="gap:10px"><button class="btn" id="bk1">Esporta backup</button><button class="btn" id="bk2">Importa backup</button></div></div><div class="note">Il backup è un file con tutti i tuoi dati. Conservalo in un posto sicuro.</div><input type="file" id="bkf" accept="application/json,.json" hidden>';
+  $('#bk1').onclick=async()=>{const blob=new Blob([JSON.stringify(Object.assign({},S,{commesse:allCommesse()}))],{type:'application/json'});const f=new File([blob],'orario-2026-backup.json',{type:'application/json'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const u=URL.createObjectURL(blob),q=document.createElement('a');q.href=u;q.download='orario-2026-backup.json';document.body.appendChild(q);q.click();q.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+  $('#bk2').onclick=()=>$('#bkf').click();
+  $('#bkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.months||o.months.length!==12)throw 0;const cm=o.commesse||[];delete o.commesse;S=o;S.settings=Object.assign({riporto0:0,ferieTot:0,feriePrec:0},S.settings);S.settings.ind=Object.assign({},IND_DEF,S.settings.ind);if(cm.length)S.settings.nc=cm.filter(c=>!SEED.commesse.some(q=>q[0]===c[0])).map(c=>({n:c[0],c:c[1]||''}));saveLocal();for(let i=0;i<12;i++)saveCloud('m'+String(i+1).padStart(2,'0'),S.months[i]);saveCloud('impostazioni',S.settings);render();toast('Backup importato')}catch(err){toast('File non valido')}};
+  document.querySelectorAll('.mrow').forEach(b=>b.onclick=()=>{cur=+b.dataset.m;tab='mese';render();scrollTo(0,0)});
+  const bind=(id,f)=>{$(id).onchange=e=>{f(e.target.value);persistSettings();render()}};
+  bind('#s1',v=>S.settings.ferieTot=+v||0);bind('#s2',v=>S.settings.feriePrec=+v||0);bind('#s3',v=>S.settings.riporto0=pt(v)||0);
+  IND.concat([['premio']]).forEach(([k])=>{$('#a_'+k).onchange=e=>{S.settings.ind[k]=num(e.target.value);persistSettings();render()}});
+}
+function viewCommesse(){
+  $('#title').innerHTML='Commesse<small>ore per commessa, '+YEAR+'</small>';
+  $('#prev').hidden=$('#next').hidden=true;
+  const per=S.months.map(m=>monthCalc(m).com);
+  const AC=allCommesse(),names=AC.map(c=>c[0]);
+  per.forEach(p=>Object.keys(p).forEach(k=>{if(!names.includes(k))names.push(k)}));
+  const code=Object.fromEntries(AC);const custom=(S.settings.nc||[]).map(o=>o.n);
+  const data=names.map(n=>({n,code:code[n]||'',m:per.map(p=>p[n]||0)})).map(o=>({...o,t:o.m.reduce((a,b)=>a+b,0)})).filter(o=>o.t>0||custom.includes(o.n)).sort((a,b)=>b.t-a.t);
+  const list=data.map(o=>'<div class="cm"><div>'+esc(o.n)+'</div><div class="tt num">'+hm(o.t)+'</div><div class="cd">'+esc(o.code)+'</div><div class="cd right num">'+MESI[cur].slice(0,3)+' '+hm(o.m[cur])+'</div></div>').join('');
+  const head='<tr><th>Commessa</th>'+MESI.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'<th>Tot</th></tr>';
+  const body=data.map(o=>'<tr><td>'+esc(o.n)+'</td>'+o.m.map(v=>'<td class="num">'+(v?hm(v):'·')+'</td>').join('')+'<td class="num"><b>'+hm(o.t)+'</b></td></tr>').join('');
+  $('#main').innerHTML='<button class="btn p" id="addc" style="width:100%;margin-top:6px">Nuova commessa</button><h2>Totale anno</h2><div class="list">'+(list||'<div class="cm empty">Nessuna ora assegnata</div>')+'</div><h2>Mese per mese</h2><div class="tw"><table>'+head+body+'</table></div>';
+  $('#addc').onclick=sheetCommessa;
+}
+function sheetCommessa(){
+  $('#layer').innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-label="Nuova commessa"><h3>Nuova commessa</h3>'+
+   '<div class="f" style="margin-top:10px"><label for="cN">Nome</label><input id="cN" type="text" autocomplete="off"></div>'+
+   '<div class="f" style="margin-top:10px"><label for="cC">Codice</label><input id="cC" type="text" autocomplete="off" placeholder="es. C-26-500"></div>'+
+   '<div class="btns"><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Aggiungi</button></div></div></div>';
+  const close=()=>{$('#layer').innerHTML='';render()};
+  $('#bg').onclick=e=>{if(e.target.id==='bg')close()};$('#can').onclick=close;
+  $('#ok').onclick=()=>{const n=$('#cN').value.trim(),c=$('#cC').value.trim();
+    if(!n){toast('Inserisci il nome');return}
+    if(allCommesse().some(q=>q[0].toLowerCase()===n.toLowerCase())){toast('Esiste già');return}
+    S.settings.nc=(S.settings.nc||[]).concat([{n,c}]);persistSettings();close();toast('Commessa aggiunta')};
+}
+function viewTrasferte(){
+  $('#title').innerHTML='Trasferte<small>costi pasti e indennità, per luogo e per trasferta</small>';
+  $('#prev').hidden=$('#next').hidden=true;
+  const T=trips().reverse();
+  const co=T.reduce((a,o)=>a+o.costi,0),gu=T.reduce((a,o)=>a+o.ind,0);
+  const net=v=>(v>0?'+':v<0?'-':'')+eur(Math.abs(v));
+  const G={};
+  T.forEach(o=>{const g=G[o.key]=G[o.key]||{l:o.l,n:0,giorni:0,costi:0,ind:0,premio:0,straord:0};g.n++;g.giorni+=o.giorni;g.costi+=o.costi;g.ind+=o.ind;g.premio+=o.premio;g.straord+=o.straord});
+  const gl=Object.values(G).sort((a,b)=>b.ind-a.ind).map(g=>'<div class="mrow"><div class="t">'+esc(g.l)+'</div><div class="big num '+cls(g.ind-g.costi)+'">'+net(g.ind-g.costi)+'</div><div class="st"><span>'+g.n+(g.n===1?' trasferta':' trasferte')+' · '+g.giorni+(g.giorni===1?' giorno':' giorni')+'</span><span>costi <b class="num">'+eur(g.costi)+'</b></span><span>indennità <b class="num">'+eur(g.ind)+'</b></span>'+(g.premio?'<span>premio <b class="num">'+eur(g.premio)+'</b></span>':'')+(g.straord?'<span>straord. <b class="num">'+sg(g.straord)+'</b></span>':'')+'</div></div>').join('');
+  const rows=T.map((o,i)=>{
+    const a=o.ti?isoFmt(o.ti):dmy(o.first.getMonth(),o.first.getDate()),b=o.tf?isoFmt(o.tf):dmy(o.last.getMonth(),o.last.getDate());
+    const n=o.ind-o.costi;
+    return '<button class="mrow" data-t="'+i+'"><div class="t">'+esc(o.l)+(o.estero?' <span class="chip c-TRASFERTA">Estero</span>':'')+'</div><div class="big num '+cls(n)+'">'+net(n)+'</div><div class="st"><span>'+(a===b?a:a+' → '+b)+'</span><span>'+o.giorni+(o.giorni===1?' giorno':' giorni')+'</span><span>costi <b class="num">'+eur(o.costi)+'</b></span><span>indennità <b class="num">'+eur(o.ind)+'</b></span>'+(o.ore!=null?'<span>durata <b class="num">'+hm(o.ore*60)+'</b> · trasferta <b class="num">'+eur(o.trasf)+'</b></span>':'<span>manca inizio/fine</span>')+(o.premio?'<span>premio oltre 6 giorni <b class="num">'+eur(o.premio)+'</b></span>':'')+(o.straord?'<span>straord. <b class="num">'+sg(o.straord)+'</b></span>':'')+'</div></button>';
+  }).join('');
+  $('#main').innerHTML='<div class="cards"><div class="card rip"><div class="k">Costi pasti</div><div class="v num">'+eur(co)+'</div><div class="sub">'+T.length+(T.length===1?' trasferta':' trasferte')+'</div></div><div class="card tot"><div class="k">Indennità</div><div class="v num">'+eur(gu)+'</div><div class="sub">guadagno lordo</div></div>'+
+   '<div class="card saldo'+(gu-co<0?' neg':'')+' wide"><div class="k">Differenza indennità - costi</div><div class="v num">'+net(gu-co)+'</div></div></div>'+
+   (gl?'<h2>Totale per luogo</h2><div class="list">'+gl+'</div>':'')+
+   '<h2>Elenco trasferte</h2>'+(rows?'<div class="list">'+rows+'</div>':'<div class="note">Nessuna trasferta. Scegli "Trasferta" come giustificativo in un giorno e indica il luogo.</div>');
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const o=T[+b.dataset.t];cur=o.mi;tab='mese';render();scrollTo(0,0)});
+}
+
+/* ---------- scheda giorno ---------- */
+function openSheet(i){
+  const r=S.months[cur][i].slice(),d=new Date(YEAR,cur,r[0]),x=r[11]||{},ia=S.settings.ind;
+  const opt=(arr,v,blank)=>'<option value="">'+blank+'</option>'+arr.map(x=>'<option'+(x===v?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  const cn=allCommesse().map(c=>c[0]);
+  [r[8],r[9]].forEach(x=>{if(x&&!cn.includes(x))cn.push(x)});
+  const ti=(id,l,v)=>'<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="time" value="'+tm(v)+'"></div>';
+  $('#layer').innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-label="Modifica giorno"><h3>'+['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][d.getDay()]+' '+r[0]+' '+MESI[cur].toLowerCase()+'</h3>'+
+   '<div class="prev num" id="prev2"></div>'+
+   '<div class="f"><label for="fH">Giustificativo</label><select id="fH">'+opt(GIUST.map(label),label(r[7]),'Giornata normale')+'</select></div>'+
+   '<div class="f" id="wAm" style="margin-top:10px"><label for="fAm">Altra metà della giornata</label><select id="fAm"><option value="">In sede, con entrata e uscita</option><option value="ferie"'+(x.am==='ferie'?' selected':'')+'>Ferie</option><option value="permesso"'+(x.am==='permesso'?' selected':'')+'>Permesso</option></select></div>'+
+   '<div class="grid" style="margin-top:10px">'+ti('fB','Entrata',r[1])+ti('fC','Uscita',r[2])+'</div>'+
+   '<div class="f" style="margin-top:10px"><label for="fK">Commessa</label><select id="fK">'+opt(cn,r[8],'Nessuna')+'</select></div>'+
+   '<details'+((r[3]!=null||r[5]!=null||r[9])?' open':'')+'><summary>Permesso, pausa pranzo, seconda commessa</summary>'+
+   '<div class="grid" style="margin-top:8px">'+ti('fD','Permesso da',r[3])+ti('fE','Permesso a',r[4])+ti('fF','Pausa pranzo da',r[5])+ti('fG','Pausa pranzo a',r[6])+'</div>'+
+   '<div class="grid" style="margin-top:10px"><div class="f"><label for="fM">Seconda commessa</label><select id="fM">'+opt(cn,r[9],'Nessuna')+'</select></div>'+ti('fN','Ore seconda',r[10])+'</div></details>'+
+   '<details id="dT"'+((r[7]==='TRASFERTA'||r[7]==='NOTTE'||Object.keys(x).length)?' open':'')+'><summary>Trasferta, ticket e indennità</summary>'+
+   '<div class="f" style="margin-top:8px"><label for="fL">Luogo trasferta / notte</label><input id="fL" type="text" value="'+esc(x.l||'')+'"></div>'+
+   '<div class="grid" style="margin-top:10px"><div class="f" style="grid-column:1/-1"><label for="fTi">Inizio trasferta</label><input id="fTi" type="datetime-local" value="'+esc(x.ti&&x.ti.length>10?x.ti:'')+'"></div><div class="f" style="grid-column:1/-1"><label for="fTf">Fine trasferta</label><input id="fTf" type="datetime-local" value="'+esc(x.tf&&x.tf.length>10?x.tf:'')+'"></div>'+
+   '<button type="button" class="btn" id="fillT" style="grid-column:1/-1;min-height:40px">Usa entrata e uscita del giorno</button><div class="note" style="grid-column:1/-1;margin:0">Per una trasferta di più giorni compila inizio e fine solo nel primo giorno. L\'indennità si ripartisce sui giorni da sola.</div>'+
+   '<div class="f"><label for="fPr">Costo pranzo (€)</label><input id="fPr" type="text" inputmode="decimal" value="'+(x.pr?String(x.pr).replace('.',','):'')+'"></div><div class="f"><label for="fCe">Costo cena (€)</label><input id="fCe" type="text" inputmode="decimal" value="'+(x.ce?String(x.ce).replace('.',','):'')+'"></div></div>'+
+   '<div class="f" style="margin-top:10px"><label for="fSe">Spese Extra (€)</label><input id="fSe" type="text" inputmode="decimal" value="'+(x.se?String(x.se).replace('.',','):'')+'"></div>'+
+   '<div class="f" style="margin-top:10px"><label for="fTk">Ticket</label><select id="fTk"><option value="">Automatico (oltre 6 ore)</option>'+[0,1,2].map(n=>'<option value="'+n+'"'+(x.tk===n?' selected':'')+'>'+n+(n===1?' ticket':' ticket')+'</option>').join('')+'</select></div>'+
+   '<label class="ck" for="fEs" style="margin-top:6px"><input type="checkbox" id="fEs"'+(x.es?' checked':'')+'><span>Trasferta estera</span></label>'+
+   '<div style="margin-top:6px">'+IND.map(([k,n])=>'<label class="ck" for="i_'+k+'"><input type="checkbox" id="i_'+k+'"'+((x.ind||[]).includes(k)?' checked':'')+'><span>'+n+'</span><em>'+eur(ia[k])+'</em></label>').join('')+'</div></details>'+
+   '<div class="btns"><button class="btn d" id="clr">Svuota</button><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Salva</button></div></div></div>';
+  const read=()=>{const h=$('#fH').value.toUpperCase()||null;
+    const a=[r[0],pt($('#fB').value),pt($('#fC').value),pt($('#fD').value),pt($('#fE').value),pt($('#fF').value),pt($('#fG').value),h,$('#fK').value||null,$('#fM').value||null,pt($('#fN').value)];
+    const ex={},l=$('#fL').value.trim();if(l)ex.l=l;if($('#fTi').value)ex.ti=$('#fTi').value;if($('#fTf').value)ex.tf=$('#fTf').value;
+    if(num($('#fPr').value)>0)ex.pr=num($('#fPr').value);if(num($('#fCe').value)>0)ex.ce=num($('#fCe').value);if(num($('#fSe').value)>0)ex.se=num($('#fSe').value);
+    if($('#fTk').value!=='')ex.tk=+$('#fTk').value;
+    if($('#fEs').checked)ex.es=true;
+    if(h==='MEZZA SMART'&&$('#fAm').value)ex.am=$('#fAm').value;
+    const ind=IND.map(q=>q[0]).filter(k=>$('#i_'+k).checked);if(ind.length)ex.ind=ind;
+    if(Object.keys(ex).length)a.push(ex);return a};
+  const upd=()=>{$('#wAm').hidden=$('#fH').value.toUpperCase()!=='MEZZA SMART';const x=read(),c=dayCalc(x);$('#prev2').innerHTML=c.empty?'<span class="empty">Nessun dato: non entra nel saldo</span>':'<span>Ore effettive <b>'+hm(c.I)+'</b></span><span>Saldo <b class="'+cls(c.J)+'">'+sg(c.J)+'</b></span>'+(c.ticket?'<span>Ticket'+(c.ticket>1?' ×'+c.ticket:'')+'</span>':'')+(dayEuro(x)?'<span>€ <b>'+eur(dayEuro(x))+'</b></span>':'')};
+  document.querySelectorAll('.sheet input,.sheet select').forEach(e=>e.oninput=upd);upd();
+  $('#fH').addEventListener('change',()=>{const h=$('#fH').value.toUpperCase();if(h==='TRASFERTA'||h==='NOTTE')$('#dT').open=true});
+  $('#fillT').onclick=()=>{const b=$('#fB').value,c=$('#fC').value;if(!b||!c){toast('Inserisci prima entrata e uscita');return}const iso=YEAR+'-'+String(cur+1).padStart(2,'0')+'-'+String(r[0]).padStart(2,'0');$('#fTi').value=iso+'T'+b;$('#fTf').value=iso+'T'+c};
+  const close=()=>{$('#layer').innerHTML='';render()};
+  $('#bg').onclick=e=>{if(e.target.id==='bg')close()};
+  $('#can').onclick=close;
+  $('#ok').onclick=()=>{S.months[cur][i]=read();persistMonth(cur);close();toast('Salvato')};
+  $('#clr').onclick=()=>{S.months[cur][i]=[r[0],null,null,null,null,null,null,null,null,null,null];persistMonth(cur);close()};
+}
+
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();scrollTo(0,0)});
+$('#prev').onclick=()=>{cur=(cur+11)%12;render();scrollTo(0,0)};
+$('#next').onclick=()=>{cur=(cur+1)%12;render();scrollTo(0,0)};
+render();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+
+</body></html>
