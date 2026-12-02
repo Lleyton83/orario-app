@@ -214,6 +214,12 @@ const eur=n=>n.toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDi
 function dayInd(r){const x=r[11];if(!x)return 0;let v=(x.ind||[]).reduce((a,k)=>a+(S.settings.ind[k]||0),0);return Math.round(v*(x.es?1.3:1)*100)/100}
 function dayPasti(r){const x=r[11];return x?(x.pr||0)+(x.ce||0):0}
 function dayCosti(r){const x=r[11];return dayPasti(r)+(x?(x.se||0):0)}
+function projU(r){const [d,B,C,D,E,F,G,H]=r;
+  if(B==null||C!=null)return null;
+  if(CREDIT.includes(H)||H==='MEZZA FERIE'||H==='MEZZA SMART')return null;
+  let m=B+DAY;if(E!=null&&D!=null)m+=E-D;
+  if(H!=='NOTTE')m+=(G!=null&&F!=null)?G-F:30;
+  return m%1440}
 function dayEuro(r){return dayInd(r)+dayCosti(r)}
 function allCommesse(){const out=SEED.commesse.map(c=>[c[0],c[1]]);Object.keys(YEARS).forEach(y=>(YEARS[y].settings.nc||[]).forEach(o=>{if(!out.some(q=>q[0].toLowerCase()===o.n.toLowerCase()))out.push([o.n,o.c||''])}));return out}
 const dmy=(m,d)=>d+' '+MESI[m].slice(0,3).toLowerCase();
@@ -370,7 +376,7 @@ function viewMese(ch){
     const off=H==='FESTIVO'||(wk&&!H);
     let mid='';
     if(H)mid+='<span class="chip '+chipCls(H)+'">'+esc(label(H))+'</span> ';
-    if(r[1]!=null||r[2]!=null)mid+='<span class="times num">'+(tm(r[1])||'--')+' – '+(tm(r[2])||'--')+'</span>';
+    if(r[1]!=null||r[2]!=null){const pj=projU(r);mid+='<span class="times num">'+(tm(r[1])||'--')+' – '+(pj!=null?'<span style="color:var(--accent)">'+tm(pj)+' prev.</span>':(tm(r[2])||'--'))+'</span>'}
     else if(!H)mid+='<span class="empty">'+(d<today&&!wk?'Da compilare':'Tocca per inserire')+'</span>';
     const x=r[11]||{},de=dayEuro(r)+(TD[cur+'-'+r[0]]||0);
     const sub=[esc(x.l||TL[cur+'-'+r[0]]||''),r[8]?esc(r[8])+(r[9]?' + '+esc(r[9]):''):'',de?eur(de):''].filter(Boolean).join(' · ');
@@ -514,7 +520,9 @@ function openSheet(i){
     const ind=IND.map(q=>q[0]).filter(k=>$('#i_'+k).checked);if(ind.length)ex.ind=ind;
     if(Object.keys(ex).length)a.push(ex);return a};
   const upd=()=>{$('#wAm').hidden=$('#fH').value.toUpperCase()!=='MEZZA SMART';const x=read(),c=dayCalc(x);$('#prev2').innerHTML=c.empty?'<span class="empty">Nessun dato: non entra nel saldo</span>':'<span>Ore effettive <b>'+hm(c.I)+'</b></span><span>Saldo <b class="'+cls(c.J)+'">'+sg(c.J)+'</b></span>'+(c.ticket?'<span>Ticket'+(c.ticket>1?' ×'+c.ticket:'')+'</span>':'')+(dayEuro(x)?'<span>€ <b>'+eur(dayEuro(x))+'</b></span>':'')};
-  document.querySelectorAll('.sheet input,.sheet select').forEach(e=>e.oninput=upd);upd();
+  const upd0=upd;
+  const upd2=()=>{upd0();const pj=projU(read());if(pj!=null){$('#prev2').insertAdjacentHTML('afterbegin','<span>Uscita prevista <b style="color:var(--accent)">'+tm(pj)+'</b></span><button type="button" class="chip" id="useP" style="border:0">Usa</button>');$('#useP').onclick=()=>{$('#fC').value=tm(pj);upd2()}}};
+  document.querySelectorAll('.sheet input,.sheet select').forEach(e=>e.oninput=upd2);upd2();
   $('#fH').addEventListener('change',()=>{const h=$('#fH').value.toUpperCase();if(h==='TRASFERTA'||h==='NOTTE')$('#dT').open=true});
   $('#fillT').onclick=()=>{const b=$('#fB').value,c=$('#fC').value;if(!b||!c){toast('Inserisci prima entrata e uscita');return}const iso=YEAR+'-'+String(cur+1).padStart(2,'0')+'-'+String(r[0]).padStart(2,'0');$('#fTi').value=iso+'T'+b;$('#fTf').value=iso+'T'+c};
   const close=()=>{$('#layer').innerHTML='';render()};
