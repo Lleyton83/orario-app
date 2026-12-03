@@ -139,7 +139,6 @@ summary{font-weight:600;font-size:14px;padding:6px 0;color:var(--accent)}
   <button role="tab" data-tab="mese" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>Mese</button>
   <button role="tab" data-tab="anno" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Riepilogo</button>
   <button role="tab" data-tab="trasferte" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="3"/><path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3.5 13h17"/></svg>Trasferte</button>
-  <button role="tab" data-tab="busta" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>Busta</button>
   <button role="tab" data-tab="commesse" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Commesse</button>
 </nav>
 <div id="layer"></div>
@@ -258,7 +257,7 @@ function trips(){
     tr.ore=(new Date(a.tf)-new Date(a.ti))/36e5;
     const al=allocTrasf(tr.ore,tr.estero);
     for(let k=0;k<nd;k++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+k);tr.range.push({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()})}
-    al.forEach((v,k)=>{const q=tr.range[Math.min(k,nd-1)];tr.alloc.push({...q,v,es:tr.estero});tr.trasf+=v});
+    al.forEach((v,k)=>{const q=tr.range[Math.min(k,nd-1)];tr.alloc.push({...q,v});tr.trasf+=v});
     const pm=S.settings.ind.premio||0;
     if(nd>6&&pm>0){tr.premio=pm;const q=tr.range[nd-1];tr.alloc.push({...q,v:pm,p:true})}
     tr.trasf=Math.round(tr.trasf*100)/100;tr.ind+=tr.trasf+tr.premio;
@@ -277,16 +276,13 @@ function trips(){
   out.sort((a,b)=>a.first-b.first);
   return out;
 }
-const MIN_B1=[['2025-06-01',2167.61],['2025-11-01',2232.73],['2026-06-01',2286.99]];
-const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,div:160,spez:0,altre:0,ulM:null,varPrec:true,regTrasf:'vitto',cuneo:true};
-const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF),pay:Object.assign({},PAY_DEF)});
+const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF)});
 const clone=o=>JSON.parse(JSON.stringify(o));
 const YEARS={};
-function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);s.pay=Object.assign({},PAY_DEF,s.pay);return {months:o.months,settings:s}}
+function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);return {months:o.months,settings:s}}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return [Math.floor(n/31),n%31+1]}
-function holList(y){const e=easter(y),em=new Date(y,e[0]-1,e[1]+1);return [[1,1],[1,6],[4,25],[5,1],[6,2],[8,15],[11,1],[12,8],[12,25],[12,26],[em.getMonth()+1,em.getDate()]]}
 function genYear(y){
-  const H=holList(y);
+  const e=easter(y),em=new Date(y,e[0]-1,e[1]+1),H=[[1,1],[1,6],[4,25],[5,1],[6,2],[8,15],[11,1],[12,8],[12,25],[12,26],[em.getMonth()+1,em.getDate()]];
   const out=[];
   for(let m=1;m<=12;m++){const n=new Date(y,m,0).getDate(),rows=[];
     for(let d=1;d<=n;d++){const wk=new Date(y,m-1,d).getDay(),f=wk===0||wk===6||H.some(q=>q[0]===m&&q[1]===d);
@@ -306,7 +302,7 @@ function peekYear(y){
 }
 function newYearState(y){
   const p=peekYear(y-1),st=DEFSET();
-  if(p){st.ferieTot=p.settings.ferieTot;st.ind=Object.assign({},p.settings.ind);st.nc=(p.settings.nc||[]).slice();st.pay=Object.assign({},p.settings.pay)}
+  if(p){st.ferieTot=p.settings.ferieTot;st.ind=Object.assign({},p.settings.ind);st.nc=(p.settings.nc||[]).slice()}
   return {months:genYear(y),settings:st};
 }
 function setYear(y){if(y<2024||y>2040)return;YEAR=y;if(!peekYear(y)){YEARS[y]=newYearState(y);saveYear(y)}S=YEARS[y]}
@@ -365,7 +361,7 @@ function render(){
   const ch=chain(S.months,r0For(YEAR),S.settings.ind);
   TD={};TL={};
   trips().forEach(o=>{o.alloc.forEach(a=>{if(a.y===YEAR){ch[a.m].ind+=a.v;const k=a.m+'-'+a.d;TD[k]=(TD[k]||0)+a.v}});o.range.forEach(a=>{if(a.y===YEAR)TL[a.m+'-'+a.d]=o.l})});
-  if(tab==='mese')viewMese(ch);else if(tab==='anno')viewAnno(ch);else if(tab==='trasferte')viewTrasferte();else if(tab==='busta')viewBusta();else viewCommesse();
+  if(tab==='mese')viewMese(ch);else if(tab==='anno')viewAnno(ch);else if(tab==='trasferte')viewTrasferte();else viewCommesse();
 }
 function viewMese(ch){
   $('#title').innerHTML=MESI[cur]+' '+YEAR+'<small>'+S.months[cur].length+' giorni</small>';
@@ -488,121 +484,6 @@ function viewTrasferte(){
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const o=T[+b.dataset.t];cur=o.mi;tab='mese';render();scrollTo(0,0)});
 }
 
-/* ---------- busta paga ---------- */
-const EUR2=n=>n.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-function fixedPay(y,mi){
-  const st=peekYear(y)||S,p=st.settings.pay,ms=new Date(y,mi,1);
-  let mn=MIN_B1[0][1];
-  if(p.minOv!=null)mn=p.minOv;else MIN_B1.forEach(q=>{if(new Date(q[0]+'T00:00')<=ms)mn=q[1]});
-  let sc=p.scatti||0;
-  if(p.nextApa){let dt=new Date(p.nextApa+'T00:00');while(dt<=ms&&sc<7){sc++;dt=new Date(dt.getFullYear()+2,dt.getMonth(),dt.getDate())}}
-  return {min:mn,sc,scV:sc*p.apa,sal:p.salProf,adp:p.adp,tot:mn+sc*p.apa+p.salProf+p.adp};
-}
-function nightMin(B,C){if(B==null||C==null)return 0;const e=C<B?C+1440:C;let t=0;
-  [[0,360],[1320,1800],[2760,2880]].forEach(w=>{t+=Math.max(0,Math.min(e,w[1])-Math.max(B,w[0]))});return t}
-const ZEROV={straord:0,strH:0,notteInd:0,nightH:0,fest:0,az:0,ticket:0};
-function monthVars(y,mi){
-  const st=peekYear(y);if(!st)return Object.assign({},ZEROV);
-  const rows=st.months[mi],rate=fixedPay(y,mi).tot/((st.settings.pay.div)||160),amts=st.settings.ind,HL=holList(y);
-  let straord=0,strH=0,nmin=0,fest=0,az=0,tk=0;
-  rows.forEach(r=>{
-    const dc=dayCalc(r),H=r[7],x=r[11]||{},dt=new Date(y,mi,r[0]);
-    const isHol=HL.some(q=>q[0]===mi+1&&q[1]===r[0]),isFest=dt.getDay()===0||isHol;
-    if(!dc.empty){
-      if((H==='TRASFERTA'||H==='NOTTE')&&dc.J>0){const mg=H==='NOTTE'?(isFest?.5:.35):(isFest?.35:.18);straord+=dc.J/60*rate*(1+mg);strH+=dc.J}
-      if(!CREDIT.includes(H)&&H!=='MEZZA FERIE'){nmin+=nightMin(r[1],r[2]);if(isHol&&dt.getDay()!==0&&dc.I>0&&H!=='FESTIVO')fest+=dc.I/60*.35*rate}
-      tk+=dc.ticket;
-    }
-    az+=(x.ind||[]).reduce((q,k)=>q+(amts[k]||0),0)*(x.es?1.3:1);
-  });
-  const nh=Math.floor(nmin/60)+(nmin%60>30?1:0);
-  return {straord,strH,notteInd:nh*2.5,nightH:nh,fest,az,ticket:tk};
-}
-function irpefAnn(R){
-  let lor=R<=28000?R*.23:R<=50000?28000*.23+(R-28000)*.33:28000*.23+22000*.33+(R-50000)*.43;
-  let d=R<=15000?1955:R<=28000?1910+1190*(28000-R)/13000:R<=50000?1910*(50000-R)/22000:0;
-  if(R>25000&&R<=35000)d+=65;
-  return {lor,d,netta:Math.max(0,lor-d)};
-}
-function calcBusta(y,mi){
-  const st=peekYear(y),p=st.settings.pay,fx=fixedPay(y,mi);
-  const pm=mi===0?[y-1,11]:[y,mi-1];
-  const vv=p.varPrec?monthVars(pm[0],pm[1]):monthVars(y,mi);
-  const tk=monthVars(y,mi).ticket;
-  // trasferta e rimborsi: stesso mese
-  const T=trips();let trV=0,trTax=0;
-  const ex0=p.regTrasf==='vitto'?2/3:p.regTrasf==='vittoalloggio'?1/3:1;
-  T.forEach(o=>o.alloc.forEach(a=>{if(a.y===y&&a.m===mi){trV+=a.v;const ex=a.p?0:Math.min(a.v,(a.es?77.47:46.48)*ex0);trTax+=a.v-ex}}));
-  let rimb=0,ecc=0;
-  st.months[mi].forEach(r=>{const x=r[11];if(!x)return;const m=(x.pr||0)+(x.ce||0),cap=((x.pr>0&&x.ce>0)?40:15)*(x.es?1.3:1),ok=Math.min(m,cap);rimb+=ok+(x.se||0);ecc+=m-ok});
-  const extraM=mi===11?fx.tot:mi===6?fixedPay(y,5).tot:0;
-  const prem=p.premio||0,fringe=p.ticket>8?(p.ticket-8)*tk:0;
-  const variab=vv.straord+vv.notteInd+vv.fest+vv.az+(p.spez||0);
-  const imp=fx.tot+extraM+variab+prem+trTax+fringe;const altre=p.altre||0;
-  const inps=imp*p.inps/100,fondo=fx.tot*(p.fondo||0)/100,taxM=imp-inps-fondo-altre;
-  const kInps=1-p.inps/100;
-  const R=14*(fx.tot*kInps-fx.tot*(p.fondo||0)/100)-12*altre;
-  const ir=irpefAnn(R);let ul=0;
-  if(p.cuneo&&R>20000)ul=R<=32000?1000:R<=40000?1000*(40000-R)/8000:0;
-  if(p.ulM!=null)ul=p.ulM*12;const netta=Math.max(0,ir.lor-ir.d-ul),irM=R>0?netta*taxM/R:0;
-  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0):taxM*(regP+(p.addCom||0))/100;
-  const lordo=fx.tot+extraM+variab+prem+trV;
-  const trattenute=inps+fondo+altre+irM+addM;
-  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
-}
-function viewBusta(){
-  $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
-  $('#prev').hidden=$('#next').hidden=false;
-  const p=S.settings.pay,b=calcBusta(YEAR,cur),f=b.fx,v=b.vv;
-  const row=(l,val,h)=>'<div class="kv"><div style="min-width:0"><div>'+l+'</div>'+(h?'<div class="sub2">'+h+'</div>':'')+'</div><b class="num">'+val+'</b></div>';
-  const rows=[];
-  rows.push(row('Minimo contrattuale B1',EUR2(f.min),p.minOv!=null?'valore inserito da te':'da CCNL, in vigore nel mese'));
-  if(f.sc)rows.push(row('Scatti di anzianità ('+f.sc+')',EUR2(f.scV),EUR2(p.apa)+' ciascuno'));
-  rows.push(row('Salario professionale',EUR2(f.sal)));
-  if(f.adp)rows.push(row('Assegno ad personam',EUR2(f.adp)));
-  if(b.extraM)rows.push(row(cur===11?'Tredicesima':'Quattordicesima',EUR2(b.extraM),cur===11?'pagata entro il 15 dicembre':'pagata entro il 27 luglio'));
-  const pmN=MESI[b.pm[1]].toLowerCase();
-  const vh=p.varPrec?'ore di '+pmN+', pagate nel mese dopo':'ore del mese';
-  if(v.straord)rows.push(row('Straordinario trasferta e notte',EUR2(v.straord),hm(v.strH)+' ore, '+vh));
-  if(v.notteInd)rows.push(row('Indennità lavoro notturno',EUR2(v.notteInd),v.nightH+' ore a 2,50 €, '+vh));
-  if(v.fest)rows.push(row('Festivi lavorati',EUR2(v.fest),'35% della paga oraria, '+vh));
-  if(v.az)rows.push(row('Indennità (disponibilità, cantiere, ecc.)',EUR2(v.az),vh));
-  if(p.spez)rows.push(row('Indennità orario spezzato',EUR2(p.spez),'importo mensile fisso dai parametri'));
-  if(b.prem)rows.push(row('Premio mensile',EUR2(b.prem)));
-  if(b.trV)rows.push(row('Indennità di trasferta',EUR2(b.trV),'esente '+EUR2(b.trV-b.trTax)+', imponibile '+EUR2(b.trTax)));
-  const det=[row('Contributi INPS ('+String(p.inps).replace('.',',')+'%)','-'+EUR2(b.inps)),
-    b.fondo?row('Fondo pensione','-'+EUR2(b.fondo)):'',b.altre?row('Fondo solidarietà e contributo F.Sost.','-'+EUR2(b.altre)):'',
-    row('IRPEF netta','-'+EUR2(b.irM),'reddito annuo stimato '+eur(Math.round(b.R))+(b.ul?', con detrazione cuneo '+eur(Math.round(b.ul)):'')),
-    row('Addizionali regionale e comunale','-'+EUR2(b.addM),(b.rata?'rate dell\'anno precedente, come in busta':String(b.regP).replace('.',',')+'% + '+String(p.addCom).replace('.',',')+'%'))].join('');
-  const fuori=(b.rimb?row('Rimborsi spese non imponibili',EUR2(b.rimb),b.ecc>0.005?'oltre i limiti di vitto restano a tuo carico '+EUR2(b.ecc):'pasti entro il limite e spese extra'):'')+
-    (b.tk?row('Buoni pasto maturati',b.tk+' ticket',p.ticket?'valore '+EUR2(b.tk*p.ticket)+', non in busta':'imposta il valore nei parametri'):'');
-  const fld=(id,l,val,ty)=>'<div class="kv"><label for="'+id+'" style="margin:0;font-size:15px;color:var(--fg)">'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" inputmode="decimal" value="'+esc(val)+'"></div>';
-  const cb=(id,l,on)=>'<label class="ck" for="'+id+'" style="padding:11px 14px"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'><span>'+l+'</span></label>';
-  const dz=x=>x==null?'':String(x).replace('.',',');
-  $('#main').innerHTML='<div class="cards"><div class="card saldo wide"><div class="k">Netto stimato</div><div class="v num">'+EUR2(b.netto)+'</div><div class="sub">lordo '+EUR2(b.lordo)+' · trattenute '+EUR2(b.trattenute)+(b.rimb?' · rimborsi '+EUR2(b.rimb):'')+'</div></div></div>'+
-   '<h2>Competenze</h2><div class="list">'+rows.join('')+row('<b>Totale lordo</b>','<b>'+EUR2(b.lordo)+'</b>')+'</div>'+
-   '<h2>Trattenute</h2><div class="list">'+det+row('<b>Totale trattenute</b>','<b>-'+EUR2(b.trattenute)+'</b>')+'</div>'+
-   (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
-   '<div class="note">Le imposte sono una stima: il reddito annuo è proiettato da questo mese e le aliquote sono quelle in vigore nel 2026. I valori del CCNL Mobilità/Area Attività Ferroviarie del 22 maggio 2025 valgono fino a giugno 2026: dopo uso l\'ultimo importo noto.</div>'+
-   '<h2>Parametri</h2><div class="list">'+
-   '<div class="kv"><div style="min-width:0">Livello B1<div class="sub2">Specialista Tecnico Amministrativo, salario professionale come officine/laboratori</div></div></div>'+
-   fld('p_min','Minimo mensile (vuoto = da CCNL)',dz(p.minOv))+fld('p_sc','Scatti di anzianità maturati',p.scatti)+
-   fld('p_apa','Prossimo scatto dal',p.nextApa,'date')+fld('p_av','Valore di uno scatto (€)',dz(p.apa))+
-   fld('p_sp','Salario professionale (€)',dz(p.salProf))+fld('p_ad','Assegno ad personam (€)',dz(p.adp))+
-   fld('p_pr','Premio mensile (€)',dz(p.premio))+fld('p_tk','Valore del ticket (€)',dz(p.ticket))+
-   fld('p_in','Contributi INPS a tuo carico (%)',dz(p.inps))+fld('p_fo','Fondo pensione (% della paga)',dz(p.fondo))+
-   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile addizionale comunale Roma (€, vuoto = stima)',dz(p.rataCom))+
-   '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
-   cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
-  const bindP=(id,fn)=>{const e=$(id);e.onchange=()=>{fn(e);persistSettings();render()}};
-  const nz=e=>e.value.trim()===''?null:num(e.value);
-  bindP('#p_min',e=>p.minOv=nz(e));bindP('#p_sc',e=>p.scatti=Math.max(0,Math.min(7,Math.round(num(e.value)))));
-  bindP('#p_apa',e=>p.nextApa=e.value);bindP('#p_av',e=>p.apa=num(e.value));bindP('#p_sp',e=>p.salProf=num(e.value));
-  bindP('#p_ad',e=>p.adp=num(e.value));bindP('#p_pr',e=>p.premio=num(e.value));bindP('#p_tk',e=>p.ticket=num(e.value));
-  bindP('#p_in',e=>p.inps=num(e.value));bindP('#p_fo',e=>p.fondo=num(e.value));bindP('#p_ar',e=>p.addReg=nz(e));bindP('#p_ac',e=>p.addCom=num(e.value));
-  bindP('#p_dv',e=>p.div=num(e.value)||160);bindP('#p_sz',e=>p.spez=num(e.value));bindP('#p_al',e=>p.altre=num(e.value));bindP('#p_um',e=>p.ulM=nz(e));bindP('#p_rr',e=>p.rataReg=nz(e));bindP('#p_rc',e=>p.rataCom=nz(e));bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
-}
-
 /* ---------- scheda giorno ---------- */
 function openSheet(i){
   const r=S.months[cur][i].slice(),d=new Date(YEAR,cur,r[0]),x=r[11]||{},ia=S.settings.ind;
@@ -653,7 +534,7 @@ function openSheet(i){
 
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();scrollTo(0,0)});
 function go(dir){
-  if(tab==='mese'||tab==='busta'){let m=cur+dir;
+  if(tab==='mese'){let m=cur+dir;
     if(m<0){if(YEAR<=2024)return;setYear(YEAR-1);m=11}else if(m>11){if(YEAR>=2040)return;setYear(YEAR+1);m=0}
     cur=m}
   else setYear(YEAR+dir);
