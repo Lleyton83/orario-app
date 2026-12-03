@@ -278,7 +278,7 @@ function trips(){
   return out;
 }
 const MIN_B1=[['2025-06-01',2167.61],['2025-11-01',2232.73],['2026-06-01',2286.99]];
-const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,varPrec:true,regTrasf:'vitto',cuneo:true};
+const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,varPrec:true,regTrasf:'vitto',cuneo:true};
 const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF),pay:Object.assign({},PAY_DEF)});
 const clone=o=>JSON.parse(JSON.stringify(o));
 const YEARS={};
@@ -545,10 +545,10 @@ function calcBusta(y,mi){
   const ir=irpefAnn(R);let ul=0;
   if(p.cuneo&&R>20000)ul=R<=32000?1000:R<=40000?1000*(40000-R)/8000:0;
   const netta=Math.max(0,ir.lor-ir.d-ul),irM=R>0?netta*taxM/R:0;
-  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),addM=taxM*(regP+(p.addCom||0))/100;
+  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0):taxM*(regP+(p.addCom||0))/100;
   const lordo=fx.tot+extraM+variab+prem+trV;
   const trattenute=inps+fondo+irM+addM;
-  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
+  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,rata,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
 }
 function viewBusta(){
   $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
@@ -572,7 +572,7 @@ function viewBusta(){
   const det=[row('Contributi INPS ('+String(p.inps).replace('.',',')+'%)','-'+EUR2(b.inps)),
     b.fondo?row('Fondo pensione','-'+EUR2(b.fondo)):'',
     row('IRPEF netta','-'+EUR2(b.irM),'reddito annuo stimato '+eur(Math.round(b.R))+(b.ul?', con detrazione cuneo '+eur(Math.round(b.ul)):'')),
-    row('Addizionali regionale e comunale','-'+EUR2(b.addM),String(b.regP).replace('.',',')+'% + '+String(p.addCom).replace('.',',')+'%')].join('');
+    row('Addizionali regionale e comunale','-'+EUR2(b.addM),(b.rata?'rate dell\'anno precedente, come in busta':String(b.regP).replace('.',',')+'% + '+String(p.addCom).replace('.',',')+'%'))].join('');
   const fuori=(b.rimb?row('Rimborsi spese non imponibili',EUR2(b.rimb),b.ecc>0.005?'oltre i limiti di vitto restano a tuo carico '+EUR2(b.ecc):'pasti entro il limite e spese extra'):'')+
     (b.tk?row('Buoni pasto maturati',b.tk+' ticket',p.ticket?'valore '+EUR2(b.tk*p.ticket)+', non in busta':'imposta il valore nei parametri'):'');
   const fld=(id,l,val,ty)=>'<div class="kv"><label for="'+id+'" style="margin:0;font-size:15px;color:var(--fg)">'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" inputmode="decimal" value="'+esc(val)+'"></div>';
@@ -584,13 +584,13 @@ function viewBusta(){
    (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
    '<div class="note">Le imposte sono una stima: il reddito annuo è proiettato da questo mese e le aliquote sono quelle in vigore nel 2026. I valori del CCNL Mobilità/Area Attività Ferroviarie del 22 maggio 2025 valgono fino a giugno 2026: dopo uso l\'ultimo importo noto.</div>'+
    '<h2>Parametri</h2><div class="list">'+
-   '<div class="kv"><div style="min-width:0">Livello B1<div class="sub2">Specialista Tecnico Amministrativo</div></div></div>'+
+   '<div class="kv"><div style="min-width:0">Livello B1<div class="sub2">Specialista Tecnico Amministrativo, salario professionale come officine/laboratori</div></div></div>'+
    fld('p_min','Minimo mensile (vuoto = da CCNL)',dz(p.minOv))+fld('p_sc','Scatti di anzianità maturati',p.scatti)+
    fld('p_apa','Prossimo scatto dal',p.nextApa,'date')+fld('p_av','Valore di uno scatto (€)',dz(p.apa))+
    fld('p_sp','Salario professionale (€)',dz(p.salProf))+fld('p_ad','Assegno ad personam (€)',dz(p.adp))+
    fld('p_pr','Premio mensile (€)',dz(p.premio))+fld('p_tk','Valore del ticket (€)',dz(p.ticket))+
    fld('p_in','Contributi INPS a tuo carico (%)',dz(p.inps))+fld('p_fo','Fondo pensione (% della paga)',dz(p.fondo))+
-   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+
+   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile addizionale comunale Roma (€, vuoto = stima)',dz(p.rataCom))+
    '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
    cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
   const bindP=(id,fn)=>{const e=$(id);e.onchange=()=>{fn(e);persistSettings();render()}};
@@ -599,7 +599,7 @@ function viewBusta(){
   bindP('#p_apa',e=>p.nextApa=e.value);bindP('#p_av',e=>p.apa=num(e.value));bindP('#p_sp',e=>p.salProf=num(e.value));
   bindP('#p_ad',e=>p.adp=num(e.value));bindP('#p_pr',e=>p.premio=num(e.value));bindP('#p_tk',e=>p.ticket=num(e.value));
   bindP('#p_in',e=>p.inps=num(e.value));bindP('#p_fo',e=>p.fondo=num(e.value));bindP('#p_ar',e=>p.addReg=nz(e));bindP('#p_ac',e=>p.addCom=num(e.value));
-  bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
+  bindP('#p_rr',e=>p.rataReg=nz(e));bindP('#p_rc',e=>p.rataCom=nz(e));bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
 }
 
 /* ---------- scheda giorno ---------- */
